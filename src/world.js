@@ -5,6 +5,7 @@ import { tuft, wildGeo } from './plants.js';
 import { model } from './models.js';
 import { ITEMS, LAND, N, T, CROPS } from './data.js';
 import { cx, key } from './game.js';
+import { road, decor, hard, clear } from './road.js';
 
 const W = 110, MASK = 880, PX = MASK / W;
 const D = new THREE.Object3D();
@@ -32,9 +33,12 @@ export class World {
     const gl = document.createElement('canvas'); gl.width = gl.height = 64; { const x = gl.getContext('2d'), r = x.createRadialGradient(32, 32, 0, 32, 32, 32); r.addColorStop(0, 'rgba(255,214,140,1)'); r.addColorStop(.4, 'rgba(255,196,110,.42)'); r.addColorStop(1, 'rgba(255,180,90,0)'); x.fillStyle = r; x.fillRect(0, 0, 64, 64); }
     this.glowMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gl), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0, fog: false }); this.glows = new Pool(scene, new THREE.PlaneGeometry(9, 9).rotateX(-Math.PI / 2).translate(0, .16, 0), this.glowMat, { cast: false, receive: false });
     this.hayMat = new THREE.MeshStandardMaterial({ map: tex.soil, color: new THREE.Color(2.4, 1.9, 1.0), roughness: 1 });
-    this.scatter(); this.gateGroup = null; this.sign();
+    this.scatter(); this.arm = road(scene).arm; this.gateGroup = null; this.sign();
   }
-  sign() { if (this.gateGroup) this.scene.remove(this.gateGroup); reseed(3); this.gateGroup = B.gate(this.scene, 0, 24.3, 4.4, this.g.s.name); }
+  sign() { if (this.gateGroup) this.scene.remove(this.gateGroup); reseed(3); this.gateGroup = B.gate(this.scene, 0, 24.3, 4.4, this.g.s.name); this.swing(this.ajar ?? 0); }
+  swing(k) { this.ajar = k; const e = k * k * (3 - 2 * k) * 1.5; this.gateGroup.userData.doors.forEach((d, i) => d.rotation.y = i ? -e : e); }
+  // cổng mở trong giờ đón khách, hoặc khi còn khách đi qua
+  update(dt, open) { const g = this.g, want = open || (g.s.open && g.s.time >= 6.5 && g.s.time < 18.5) || g.guests.some(p => Math.abs(p.z - 24) < 5) ? 1 : 0; if (this.ajar !== want) this.swing(want > this.ajar ? Math.min(1, this.ajar + dt / 2.2) : Math.max(0, this.ajar - dt / 2.2)); }
   // cỏ và cây rừng được rải sẵn, chỗ nào xây thì ẩn đi
   scatter() {
     reseed(77); const h = N * T / 2 + 2, lawn = [], tall = [], wild = [], woods = [];
@@ -42,7 +46,7 @@ export class World {
     for (let i = 0; i < 60000 && tall.length < 4200; i++) { const x = R(-h, h), z = R(-h, h); if (rnd() < (noise(x * .3 + 5, z * .3) - .55) * 2.4) tall.push([x, z, (.5 + .6 * noise(x * .8, z * .8)) * R(.8, 1.2), R(0, 6.28), rnd()]); }
     for (let i = 0; i < 20000 && wild.length < 900; i++) { const x = R(-h, h), z = R(-h, h); if (noise(x * .28 + 70, z * .28) > .63) wild.push([x, z, R(.8, 1.2), R(0, 6.28), rnd()]); }
     const tries = []; for (let i = 0; i < 1500 && woods.length < 190; i++) { const x = R(-66, 66), z = R(-66, 62); if (Math.abs(x) < 5 && z > 20) continue; if (woods.every(w => Math.hypot(w[0] - x, w[1] - z) > 4.1)) woods.push([x, z, R(.95, 1.35), R(0, 4), pick(['mango', 'mango', 'almond', 'almond', 'redtree', 'palm', 'banana', 'fern', 'fern', 'rock'])]); }
-    this.src = { lawn, tall, wild }; this.woods = woods; const g = plantMat({ roughness: .8 }, { sway: .22, glow: .45 }); reseed(5);
+    const soil = l => l.filter(o => !hard(o[0], o[1], .15)); this.src = { lawn: soil(lawn), tall: soil(tall), wild: soil(wild) }; this.woods = [...woods.filter(w => !clear(w[0], w[1])), ...decor()]; const g = plantMat({ roughness: .8 }, { sway: .22, glow: .45 }); reseed(5);
     this.tufts = { lawn: new Pool(this.scene, tuft(9, .2, .011, .22, '#3e7220', '#94c04a'), g, { cast: false }), tall: new Pool(this.scene, tuft(15, .62, .024, .2, '#3f7a20', '#9acb4c'), g, { cast: false }), wild: new Pool(this.scene, wildGeo(), g, { cast: false }), dry: new Pool(this.scene, tuft(15, .62, .017, .2, '#9a7a3c', '#ecd08a'), g, { cast: false }) };
   }
   density(k) { this.den = k; this.grass(); }
@@ -50,11 +54,11 @@ export class World {
   paintMask() {
     const g = this.c.getContext('2d'), G = this.g, s = v => (v + W / 2) * PX; g.globalCompositeOperation = 'source-over'; g.filter = 'none'; g.fillStyle = '#000'; g.fillRect(0, 0, MASK, MASK); g.filter = 'blur(4px)'; g.globalCompositeOperation = 'lighter';
     g.fillStyle = '#f00'; for (const p of G.s.pens) if (p.floor !== 'grass') g.fillRect(s(cx(p.x0) - 1), s(cx(p.y0) - 1), (p.x1 - p.x0 + 1) * T * PX, (p.y1 - p.y0 + 1) * T * PX);
-    g.fillStyle = '#0f0'; for (let k = 0; k < N * N; k++) if (G.path[k]) g.fillRect(s(cx(k % N) - 1.05), s(cx((k / N) | 0) - 1.05), 2.1 * PX, 2.1 * PX); this.mask.needsUpdate = true;
+    g.fillStyle = '#0f0'; for (let k = 0; k < N * N; k++) if (G.paved[k]) g.fillRect(s(cx(k % N) - 1.05), s(cx((k / N) | 0) - 1.05), 2.1 * PX, 2.1 * PX); this.mask.needsUpdate = true;
   }
   paths() {
-    const G = this.g, L = [], tone = ['#ffffff', '#f3e6d0', '#e2d3bd', '#d8cdbf', '#fff0d8', '#cdbfae'], P = (x, y) => x >= 0 && y >= 0 && x < N && y < N && G.path[key(x, y)];
-    for (let k = 0; k < N * N; k++) if (G.path[k]) { const x = k % N, y = (k / N) | 0, X = cx(x) - 1, Z = cx(y) - 1; reseed(k + 11); const l = P(x - 1, y), r = P(x + 1, y), u = P(x, y - 1), d = P(x, y + 1), a0 = l ? 0 : .2, a1 = r ? 2 : 1.8, b0 = u ? 0 : .2, b1 = d ? 2 : 1.8;
+    const G = this.g, L = [], tone = ['#ffffff', '#f3e6d0', '#e2d3bd', '#d8cdbf', '#fff0d8', '#cdbfae'], P = (x, y) => x >= 0 && y >= 0 && x < N && y < N && G.paved[key(x, y)];
+    for (let k = 0; k < N * N; k++) if (G.paved[k]) { const x = k % N, y = (k / N) | 0, X = cx(x) - 1, Z = cx(y) - 1; reseed(k + 11); const l = P(x - 1, y), r = P(x + 1, y), u = P(x, y - 1), d = P(x, y + 1), a0 = l ? 0 : .2, a1 = r ? 2 : 1.8, b0 = u ? 0 : .2, b1 = d ? 2 : 1.8;
       const rows = 5, hh = (b1 - b0) / rows; for (let i = 0; i < rows; i++) { const odd = (i + y * 5) % 2, s0 = a0 + (l && odd ? .33 : 0), s1 = a1 + (r && odd ? .33 : 0), n = 3, w = (s1 - s0) / n; let q = s0; for (let j = 0; j < n; j++) { const e = j === n - 1 ? s1 : s0 + w * (j + 1) + R(-.13, .13); L.push([X + (q + e) / 2, R(-.045, -.02), Z + b0 + hh * (i + .5), e - q - .035, hh - .035, lin(pick(tone)).multiplyScalar(R(.82, 1.05)), R(-.015, .015)]); q = e; } }
       const edge = (vert, at) => { for (let i = 0; i < 3; i++) { const c = i * .667 + .333; L.push([X + (vert ? at : c), -.01, Z + (vert ? c : at), vert ? .19 : .64, vert ? .64 : .19, lin('#efe2ca').multiplyScalar(R(.88, 1.05)), 0]); } }; if (!l) edge(1, .1); if (!r) edge(1, 1.9); if (!u) edge(0, .1); if (!d) edge(0, 1.9); }
     this.stones.set(L, o => { D.position.set(o[0], o[1], o[2]); D.rotation.set(0, o[6], 0); D.scale.set(o[3], 1, o[4]); }, o => o[5]);
@@ -74,13 +78,13 @@ export class World {
     const G = this.g, by = {}; for (const i of G.s.items) (by[i.t] ||= []).push(i); const [a, b, c, d] = LAND[G.s.land].r, x0 = cx(a) - 3, x1 = cx(c) + 3, z0 = cx(b) - 3, z1 = cx(d) + 3;
     for (const w of this.woods) if (w[0] < x0 || w[0] > x1 || w[1] < z0 || w[1] > z1) (by[w[4]] ||= []).push({ wild: w });
     for (const t of new Set([...Object.keys(by), ...Object.keys(this.pools)])) { if (t.startsWith('crop')) continue; const P = this.pools[t] ||= model(t).parts.map(p => new Pool(this.scene, p.geo, p.mat, p)); for (const p of P) p.set(by[t] || [], i => i.wild ? stand(D, i.wild, i.wild[3], i.wild[2]) : stand(D, G.center(i), i.r)); }
-    this.glows.set((by.lamp || []).filter(i => !i.wild), i => stand(D, G.center(i))); this.crops(); this.fills();
+    this.glows.set(by.lamp || [], i => stand(D, i.wild || G.center(i))); this.crops(); this.fills();
   }
   crops() { const G = this.g; for (const c in CROPS) { const t = 'crop_' + c, l = G.s.items.filter(i => i.crop === c); if (!l.length && !this.pools[t]) continue; const P = this.pools[t] ||= model(t).parts.map(p => new Pool(this.scene, p.geo, p.mat, p)); for (const p of P) p.set(l, i => { stand(D, G.center(i), i.r); D.scale.set(1, .25 + .75 * i.g, 1); D.position.y = .2 * (1 - D.scale.y); }); } }
   fills() { const l = this.g.s.items.filter(i => i.t === 'feeder' && i.fill > 3); this.hay ||= new Pool(this.scene, new THREE.SphereGeometry(1, 14, 8, 0, 7, 0, 1.5).scale(.95, .34, .34), this.hayMat); this.hay.set(l, i => { stand(D, this.g.center(i), i.r); D.position.y = .5; D.scale.set(1, .25 + i.fill / 100, 1); }); }
   dirt() { const L = []; for (const p of this.g.s.pens) { reseed(p.id * 131); const n = Math.min(26, Math.floor(p.dirt / 5)); for (let i = 0; i < 26; i++) { const o = [R(cx(p.x0) - .5, cx(p.x1) + .5), R(cx(p.y0) - .5, cx(p.y1) + .5), R(.8, 1.4)]; if (i < n) L.push(o); } } this.dung.set(L, o => { D.position.set(o[0], .05, o[1]); D.rotation.set(0, o[2] * 9, 0); D.scale.setScalar(o[2]); }); }
   grass() {
-    const G = this.g, id = v => Math.floor(v / T + N / 2), free = (x, z, wide) => { const i = id(x), j = id(z); if (i < 0 || j < 0 || i >= N || j >= N) return 1; const k = key(i, j); if (G.path[k]) return 0; const p = G.penAt[k] && G.byId.get(G.penAt[k]); if (p) return p.floor === 'grass' ? 1 : 0; const it = G.byId.get(G.itemAt[k]); return it && ITEMS[it.t].cat === 'b' && !['bench', 'lamp'].includes(it.t) ? 0 : 1; };
+    const G = this.g, id = v => Math.floor(v / T + N / 2), free = (x, z, wide) => { const i = id(x), j = id(z); if (i < 0 || j < 0 || i >= N || j >= N) return 1; const k = key(i, j); if (G.paved[k]) return 0; const p = G.penAt[k] && G.byId.get(G.penAt[k]); if (p) return p.floor === 'grass' ? 1 : 0; const it = G.byId.get(G.itemAt[k]); return it && ITEMS[it.t].cat === 'b' && !['bench', 'lamp'].includes(it.t) ? 0 : 1; };
     const tint = { lawn: ['#ffffff', '#fff3c8', '#e6ffd0'], tall: ['#ffffff', '#f6ffce', '#e2ffd2'], wild: ['#ffffff', '#ffd9ec', '#ffe27a', '#cfd8ff', '#ff9e8a'], dry: ['#ffffff', '#ffeecb', '#f0e0c0'] }; for (const k in tint) tint[k] = tint[k].map(lin);
     const set = (k, l) => this.tufts[k].set(l, o => { D.position.set(o[0], 0, o[1]); D.rotation.set(0, o[3], 0); D.scale.setScalar(o[2]); }, o => tint[k][Math.floor(o[4] * tint[k].length)]);
     for (const k of ['lawn', 'tall', 'wild']) { const s = this.src[k]; set(k, s.slice(0, s.length * this.den).filter(o => free(o[0], o[1]))); }

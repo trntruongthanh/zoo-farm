@@ -48,9 +48,20 @@ export class View {
   size() { const w = innerWidth, h = innerHeight, k = Math.min(devicePixelRatio, Q[this.q].px); this.r.setPixelRatio(k); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.cam.fov = w < h ? 46 : 34; this.cam.updateProjectionMatrix(); this.rt?.dispose(); this.rt?.depthTexture?.dispose(); this.ao?.dispose(); this.rt = this.ao = null; if (Q[this.q].ao) { const W = Math.floor(w * k), H = Math.floor(h * k); this.rt = new THREE.WebGLRenderTarget(W, H, { type: THREE.HalfFloatType, samples: 4, depthTexture: new THREE.DepthTexture(W, H, THREE.UnsignedIntType) }); this.ao = new THREE.WebGLRenderTarget(W >> 1, H >> 1); this.outM.uniforms.px.value.set(2 / W, 2 / H); } }
   quality(q) { this.q = q; const s = this.sun.shadow; s.mapSize.set(Q[q].sh, Q[q].sh); s.map?.dispose(); s.map = null; this.size(); }
   // camera nghiêng dần xuống khi lại gần
+  // cine: đoạn phim mở đầu. Các mốc [giây, vị trí máy, điểm nhìn], đi mượt qua từng mốc rồi dừng đúng góc chơi
+  film(done) { Object.assign(this.want, { x: 0, z: 4, d: 42, yaw: 0 }); this.camera(0); const e = this.cam.position.toArray(), a = this.at.toArray(); this.cine = { t: 0, done, len: 9.5, keys: [[0, [17, 5.6, 65], [-3, 2, 27]], [2.4, [7.2, 4.4, 52], [-1, 2.4, 25]], [3.8, [1.6, 3.1, 44], [-.2, 2.5, 24]], [5.2, [.2, 2.6, 37.5], [0, 2.5, 22]], [6.6, [.2, 6.2, 34.6], [0, 1.6, 14]], [9.5, e, a]] }; this.camera(0); }
+  cut() { const c = this.cine; if (!c) return; this.cine = null; this.camera(0); c.done(); }
+  play(dt) {
+    const c = this.cine, K = c.keys, cam = this.cam; c.t += dt; if (c.t >= c.len) { this.cut(); return true; } let i = 0; while (K[i + 1][0] <= c.t) i++; const a = K[i], b = K[i + 1], h = b[0] - a[0], s = (c.t - a[0]) / h, S = s * s, U = S * s;
+    const slope = (n, j, q) => n === 0 || n === K.length - 1 ? 0 : (K[n + 1][j][q] - K[n - 1][j][q]) / (K[n + 1][0] - K[n - 1][0]), at = j => [0, 1, 2].map(q => (2 * U - 3 * S + 1) * a[j][q] + (U - 2 * S + s) * h * slope(i, j, q) + (3 * S - 2 * U) * b[j][q] + (U - S) * h * slope(i + 1, j, q));
+    cam.position.set(...at(1)); this.at.set(...at(2)); cam.lookAt(this.at); cam.updateMatrixWorld(); this.sky.position.copy(cam.position); return true;
+  }
   camera(dt) {
+    if (this.cine && this.play(dt)) return this.shade();
     const w = this.want; w.d = clamp(w.d, 9, 92); w.x = clamp(w.x, -46, 46); w.z = clamp(w.z, -44, 46); const k = dt ? 1 - Math.exp(-dt * 11) : 1; this.at.x += (w.x - this.at.x) * k; this.at.z += (w.z - this.at.z) * k; this.dist += (w.d - this.dist) * k; this.yaw += (w.yaw - this.yaw) * k;
-    const p = lerp(.4, .9, clamp((this.dist - 9) / 50, 0, 1) ** .7), c = this.cam, h = Math.cos(p) * this.dist; this.at.y = lerp(1, 0, clamp((this.dist - 9) / 30, 0, 1)); c.position.set(this.at.x + Math.sin(this.yaw) * h, this.at.y + Math.sin(p) * this.dist, this.at.z + Math.cos(this.yaw) * h); c.lookAt(this.at); c.updateMatrixWorld(); this.sky.position.copy(c.position); this.scene.fog.near = this.dist + 22; this.scene.fog.far = this.dist + 130;
+    const p = lerp(.4, .9, clamp((this.dist - 9) / 50, 0, 1) ** .7), c = this.cam, h = Math.cos(p) * this.dist; this.at.y = lerp(1, 0, clamp((this.dist - 9) / 30, 0, 1)); c.position.set(this.at.x + Math.sin(this.yaw) * h, this.at.y + Math.sin(p) * this.dist, this.at.z + Math.cos(this.yaw) * h); c.lookAt(this.at); c.updateMatrixWorld(); this.sky.position.copy(c.position); this.scene.fog.near = this.dist + 22; this.scene.fog.far = this.dist + 130; this.shade();
+  }
+  shade() {
     // vùng bóng đổ đi theo camera, nhảy theo từng điểm ảnh để bóng không rung
     const s = clamp(this.dist * .8, 16, 62), sc = this.sun.shadow.camera; if (Math.abs(sc.right - s) > .5) { Object.assign(sc, { left: -s, right: s, top: s, bottom: -s, near: 1, far: 190 }); sc.updateProjectionMatrix(); } const q = this.sun.target.position, st = sc.right * 2 / this.sun.shadow.mapSize.x * 8; q.set(Math.round(this.at.x / st) * st, 0, Math.round((this.at.z - this.dist * .1) / st) * st); this.sun.position.copy(q).addScaledVector(this.dir, 90); this.sun.target.updateMatrixWorld();
   }

@@ -37,6 +37,7 @@ Số version hiện ở góc trái trong game, trang giới thiệu và bảng C
 | `src/game.js` | Luật chơi, không phụ thuộc phần hình |
 | `src/world.js` | Nền, đường, hàng rào, công trình, cỏ |
 | `src/models.js`, `build.js`, `plants.js` | Mẫu 3D dựng bằng code |
+| `src/road.js`, `traffic.js` | Đường chính, sân trước cổng, bãi giữ xe và xe chạy |
 | `src/animals.js`, `people.js` | Thú, khách và người làm |
 | `src/render.js` | Ánh sáng, ngày đêm, camera, hậu kỳ |
 | `src/input.js`, `ui.js`, `audio.js` | Điều khiển, giao diện, âm thanh |

@@ -1,5 +1,5 @@
 // Toàn bộ giao diện: thanh trên, nhiệm vụ, bản đồ, thanh xây dựng, các bảng thông tin.
-import { N, T, SPECIES, ITEMS, CROPS, LEVELS, LAND, PATH_PRICE, FENCE_PRICE, WAGE } from './data.js';
+import { N, T, SPECIES, ITEMS, CROPS, LEVELS, LAND, LOT, PATH_PRICE, FENCE_PRICE, WAGE } from './data.js';
 import { cx, key, fmt } from './game.js';
 import { play, sound } from './audio.js';
 import { VERSION, UPDATED } from './version.js';
@@ -33,7 +33,7 @@ export class UI {
   applySound() { $('u-sound').setAttribute('href', this.opt.sound ? '#i-sound' : '#i-mute'); sound(this.opt.sound); }
   setSpeed(s) { if (s) this.last = s; this.speed = s; document.querySelectorAll('[data-sp]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.sp === s)); }
   keyDown(e) {
-    if (document.body.classList.contains('home')) return; if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (document.body.classList.contains('shot')) { this.photo(false); return; } const c = e.code, n = +c.match(/^Digit([1-7])$/)?.[1];
+    if (document.body.classList.contains('home') || document.body.classList.contains('cine')) return; if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (document.body.classList.contains('shot')) { this.photo(false); return; } const c = e.code, n = +c.match(/^Digit([1-7])$/)?.[1];
     if ((e.ctrlKey || e.metaKey) && c === 'KeyZ') { e.preventDefault(); this.g.undo(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (c === 'Escape') { if (!$('modal').hidden) this.closeModal(); else if (this.input.held) { this.input.held = null; this.input.show(); } else if (this.input.tool || this.tab) this.openTab(null); else this.select(null); return; } if (!$('modal').hidden) return;
     if (n) this.openTab(this.tab === TABS[n - 1][0] ? null : TABS[n - 1][0]); else if (c === 'KeyR') this.input.rotate(); else if (c === 'KeyH') this.photo(true); else if (c === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.setSpeed(this.speed ? 0 : this.last || 1); } else { if (c.startsWith('Arrow') && e.target.closest('#cards,#tabs,#panel')) return; this.input.keys.add(c); }
@@ -138,7 +138,7 @@ export class UI {
   }
   slow() { this.top(); this.map(); if (this.sel && !$('panel').querySelector('[data-sure]') && !$('panel').matches(':active') && !$('panel').contains(document.activeElement)) this.panel(); else if (this.sel?.guest) this.panel(); }
   map() {
-    const c = $('map'), g = c.getContext('2d'), G = this.g, k = 4; g.fillStyle = '#7f9f55'; g.fillRect(0, 0, 176, 176); const [a, b, x1, y1] = LAND[G.s.land].r; g.fillStyle = '#a3c06f'; g.fillRect(a * k, b * k, (x1 - a + 1) * k, (y1 - b + 1) * k);
+    const c = $('map'), g = c.getContext('2d'), G = this.g, k = 4; g.fillStyle = '#7f9f55'; g.fillRect(0, 0, 176, 176); const [a, b, x1, y1] = LAND[G.s.land].r; g.fillStyle = '#a3c06f'; g.fillRect(a * k, b * k, (x1 - a + 1) * k, (y1 - b + 1) * k); { const m = v => (v / T + N / 2) * k; g.fillStyle = '#77787a'; g.fillRect(m(LOT.x0), m(LOT.z0), m(LOT.x1) - m(LOT.x0), m(LOT.z1) - m(LOT.z0)); for (const e of [LOT.enter, LOT.exit]) g.fillRect(m(e - LOT.dw), m(LOT.z1), LOT.dw * k, 40); }
     for (const p of G.s.pens) { g.fillStyle = p.floor === 'grass' ? '#8fb35a' : '#d3b07c'; g.fillRect(p.x0 * k, p.y0 * k, (p.x1 - p.x0 + 1) * k, (p.y1 - p.y0 + 1) * k); g.strokeStyle = '#7a5231'; g.lineWidth = 1; g.strokeRect(p.x0 * k + .5, p.y0 * k + .5, (p.x1 - p.x0 + 1) * k - 1, (p.y1 - p.y0 + 1) * k - 1); }
     g.fillStyle = '#efe3cb'; for (let i = 0; i < N * N; i++) if (G.path[i]) g.fillRect(i % N * k, (i / N | 0) * k, k, k); for (const i of G.s.items) { const [w, d] = G.dims(i); g.fillStyle = ITEMS[i.t].cat === 'd' ? '#4f7d34' : '#b8492f'; g.fillRect(i.x * k + .5, i.y * k + .5, w * k - 1, d * k - 1); }
     const dot = (x, z, r) => { g.beginPath(); g.arc((x / T + N / 2) * k, (z / T + N / 2) * k, r, 0, 7); g.fill(); }; g.fillStyle = '#fff'; for (const q of G.s.animals) dot(q.x, q.z, 1.6); g.fillStyle = '#e4574c'; for (const q of G.guests) dot(q.x, q.z, 1.5);

@@ -3,6 +3,8 @@ export const N = 44, T = 2;                 // bản đồ 44 x 44 ô, mỗi ô 
 export const HOUR = 10;                     // 1 giờ trong game = 10 giây ở tốc độ 1x
 export const OPEN = 7, CLOSE = 18;          // giờ đón khách
 export const GATE = [21, 22];               // hai cột ô của cổng
+// bãi giữ xe trước cổng (mét): khung nhựa, lối vào, lối ra, làn giữa, các ô đỗ
+export const LOT = { x0: -50, x1: -10, z0: 27.4, z1: 38.6, enter: -12.5, exit: -47, dw: 2.9, aisle: 35.4, back: 32.2, boom: 41.2, cars: Array.from({ length: 9 }, (_, i) => -21 - i * 2.7), bikes: Array.from({ length: 8 }, (_, i) => -12 - i * .9) };
 export const LAND = [                       // các mức đất: [x0, y0, x1, y1] tính theo ô
   { r: [10, 12, 33, 33], price: 0 }, { r: [6, 7, 37, 33], price: 6000, level: 3 }, { r: [2, 2, 41, 33], price: 18000, level: 5 },
 ];

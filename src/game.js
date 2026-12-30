@@ -33,7 +33,8 @@ export class Game {
   // ---------- bản đồ ----------
   refresh() {
     const s = this.s; this.path = new Uint8Array(N * N); this.penAt = new Int32Array(N * N); this.itemAt = new Int32Array(N * N); this.byId = new Map();
-    s.paths.forEach(k => this.path[k] = 1); for (let y = 34; y < N; y++) this.path[key(21, y)] = this.path[key(22, y)] = 2;
+    s.paths.forEach(k => this.path[k] = 1); const out = (x, y) => this.path[key(x, y)] = 2; for (let y = 34; y < N; y++) for (let x = 18; x <= 25; x++) if (x === 21 || x === 22 || (y >= 35 && (y < 39 || (x !== 20 && x !== 23)))) out(x, y); out(17, 37); // sân trước cổng và lối sang bãi xe
+    this.paved = this.path.slice(); for (const x of [18, 19, 24, 25]) this.path[key(x, 36)] = 0; // hai quầy vé đứng trên sân nên khách đi vòng
     for (const p of s.pens) { this.byId.set(p.id, p); for (let y = p.y0; y <= p.y1; y++) for (let x = p.x0; x <= p.x1; x++) this.penAt[key(x, y)] = p.id; }
     for (const i of s.items) { this.byId.set(i.id, i); for (const [x, y] of this.cells(i)) this.itemAt[key(x, y)] = i.id; }
     for (const a of s.animals) this.byId.set(a.id, a);
@@ -49,7 +50,7 @@ export class Game {
   dims(i) { const d = ITEMS[i.t]; return i.r % 2 ? [d.d, d.w] : [d.w, d.d]; }
   cells(i) { const [w, d] = this.dims(i), o = []; for (let y = 0; y < d; y++) for (let x = 0; x < w; x++) o.push([i.x + x, i.y + y]); return o; }
   center(i) { const [w, d] = this.dims(i); return [cx(i.x) + (w - 1) * T / 2, cx(i.y) + (d - 1) * T / 2]; }
-  nearPath(i) { const [w, d] = this.dims(i); let best = null, bd = 9; for (let y = i.y - 2; y < i.y + d + 2; y++) for (let x = i.x - 2; x < i.x + w + 2; x++) { if (x < 0 || y < 0 || x >= N || y >= N || !this.reach[key(x, y)]) continue; const e = Math.max(i.x - x, x - i.x - w + 1, 0) + Math.max(i.y - y, y - i.y - d + 1, 0); if (e < bd) { bd = e; best = key(x, y); } } return bd <= 2 ? best : null; }
+  nearPath(i) { const [w, d] = this.dims(i); let best = null, bd = 9; for (let y = i.y - 2; y < i.y + d + 2; y++) for (let x = i.x - 2; x < i.x + w + 2; x++) { if (x < 0 || y < 0 || x >= N || y > 33 || !this.reach[key(x, y)]) continue; const e = Math.max(i.x - x, x - i.x - w + 1, 0) + Math.max(i.y - y, y - i.y - d + 1, 0); if (e < bd) { bd = e; best = key(x, y); } } return bd <= 2 ? best : null; }
   findGate(p) { // cửa chuồng quay về phía có đường đi
     const ed = []; for (let x = p.x0; x <= p.x1; x++) ed.push([x, p.y1, 0, 1], [x, p.y0, 0, -1]); for (let y = p.y0; y <= p.y1; y++) ed.push([p.x1, y, 1, 0], [p.x0, y, -1, 0]);
     const free = ([x, y, a, b]) => { const u = x + a, v = y + b; return u >= 0 && v >= 0 && u < N && v < N && !this.penAt[key(u, v)] && !this.solid(u, v); }, onPath = ([x, y, a, b]) => this.path[key(x + a, y + b)];
@@ -163,11 +164,11 @@ export class Game {
     const s = this.s; if (s.time >= D.OPEN && s.time < D.CLOSE - 1.5) { this.spawn += this.flow * h; while (this.spawn > 1) { this.spawn--; if (this.guests.length < 80) this.arrive(); } }
     for (const g of this.guests) this.walk(g, dt); if (this.guests.some(g => g.gone)) this.guests = this.guests.filter(g => !g.gone);
   }
-  arrive() { const side = Math.random() < .5 ? 21 : 22, kid = Math.random() < .25, g = { id: 'g' + Math.random(), x: cx(side) + rand(-.5, .5), z: cx(N - 3), off: [rand(-.55, .55), rand(-.55, .55)], h: Math.PI, step: rand(0, 6), look: { hat: Math.random() < .35 ? 1 : 0, kid, seed: Math.random() * 1000 }, speed: rand(1.4, 1.85) * (kid ? .92 : 1), at: key(side, N - 3), seen: [], sat: 46, thirst: rand(20, 60), hunger: rand(10, 50), purse: rand(40, 140), state: 'in' }; this.guests.push(g); this.goTo(g, key(side, 33)); }
+  arrive() { const side = Math.random() < .5 ? 21 : 22, car = this.spots?.length && Math.random() < .8 ? pick(this.spots) : null, from = car ? key(17, 37) : key(side, N - 1), kid = Math.random() < .25, g = { id: 'g' + Math.random(), x: car ? car[0] : cx(side) + rand(-.5, .5), z: car ? car[1] : cx(N - 1), car: !!car, off: [rand(-.55, .55), rand(-.55, .55)], h: Math.PI, step: rand(0, 6), look: { hat: Math.random() < .35 ? 1 : 0, kid, seed: Math.random() * 1000 }, speed: rand(1.4, 1.85) * (kid ? .92 : 1), at: from, seen: [], sat: 46, thirst: rand(20, 60), hunger: rand(10, 50), purse: rand(40, 140), state: 'in' }; this.guests.push(g); this.goTo(g, key(side, 33)); }
   goTo(g, k) { const r = this.route(g.at, k, true); g.route = r || null; return !!r; }
   walk(g, dt) {
     g.step += 0; g.moving = false; if (g.sayT > 0) g.sayT -= dt; if (g.wait > 0) { g.wait -= dt; return; }
-    if (g.route?.length) { const k = g.route[0], tx = cx(k % N) + g.off[0], tz = cx((k / N) | 0) + g.off[1], dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz), v = g.speed * dt; g.moving = true; g.step += v; const w = Math.atan2(dx, dz); g.h += Math.atan2(Math.sin(w - g.h), Math.cos(w - g.h)) * Math.min(1, dt * 7); if (d <= v) { g.x = tx; g.z = tz; g.at = k; g.route.shift(); } else { g.x += dx / d * v; g.z += dz / d * v; } return; }
+    if (g.route?.length) { const k = g.route[0], P = Array.isArray(k), tx = P ? k[0] : cx(k % N) + g.off[0], tz = P ? k[1] : cx((k / N) | 0) + g.off[1], dx = tx - g.x, dz = tz - g.z, d = Math.hypot(dx, dz), v = g.speed * dt * (g.z > 24 ? 1.5 : 1); g.moving = true; g.step += v; const w = Math.atan2(dx, dz); g.h += Math.atan2(Math.sin(w - g.h), Math.cos(w - g.h)) * Math.min(1, dt * 7); if (d <= v) { g.x = tx; g.z = tz; if (!P) g.at = k; g.route.shift(); } else { g.x += dx / d * v; g.z += dz / d * v; } return; }
     this.decide(g);
   }
   say(g, k) { if (this.guests.filter(q => q.sayT > 0).length > 2 && Math.random() < .7) return; g.say = pick(D.TALK[k]); g.sayT = 4.5; }
@@ -179,7 +180,7 @@ export class Game {
     else if (g.state === 'bye') { g.gone = true; if (g.paid !== false) { s.rating = clamp(s.rating + (clamp(g.sat, 0, 100) - s.rating) * .035, 3, 100); this.emit('quest'); if (this.questNow()?.key === '#stars') this.checkQuest(); } return; }
     g.thirst += rand(6, 16); g.hunger += rand(5, 13); g.trips = (g.trips || 0) + 1;
     const face = (x, z) => g.look2 = [x, z]; const go = (k, state, extra) => { if (!this.goTo(g, k)) return false; Object.assign(g, extra); g.state = state; g.after = state; return true; };
-    const leave = () => { const b = this.beauty / 40; g.sat += Math.min(10, b); if (Math.random() < .3) this.say(g, g.sat > 58 ? (b > 5 && Math.random() < .5 ? 'pretty' : 'bye') : 'angry'); g.state = 'bye'; if (!this.goTo(g, key(Math.random() < .5 ? 21 : 22, N - 3))) g.gone = true; };
+    const leave = () => { const b = this.beauty / 40; g.sat += Math.min(10, b); if (Math.random() < .3) this.say(g, g.sat > 58 ? (b > 5 && Math.random() < .5 ? 'pretty' : 'bye') : 'angry'); g.state = 'bye'; const car = g.car && this.spots?.length && pick(this.spots); if (!this.goTo(g, car ? key(17, 37) : key(Math.random() < .5 ? 21 : 22, N - 1))) g.gone = true; else if (car) g.route.push(car); };
     if (s.time >= D.CLOSE || g.trips > 9 || s.time < D.OPEN) return leave();
     const near = t => this.shops.filter(o => o.item.t === t && !g.seen.includes('s' + o.item.id));
     const shop = (g.thirst > 70 && near('drink')[0]) || (g.hunger > 70 && near('corn')[0]) || (g.sat > 62 && g.trips > 2 && near('gift')[0]) || (g.trips > 3 && Math.random() < .5 && (near('wc')[0] || near('bench')[0]));
