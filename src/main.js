@@ -10,11 +10,18 @@ import { Input } from './input.js';
 import { UI, $ } from './ui.js';
 import { Game } from './game.js';
 import { ITEMS, SPECIES } from './data.js';
-import { wake, ambience } from './audio.js';
+import { wake, ambience, play } from './audio.js';
+import { VERSION } from './version.js';
 
 const SAVE = 'zoo-farm', OPT = 'zoo-farm-caidat', read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch { return null; } }, write = (k, v) => { try { localStorage.setItem(k, v); return true; } catch { return false; } };
-const fail = t => { $('load').hidden = false; $('load').style.opacity = 1; $('msg').textContent = t; $('bar').hidden = true; }, rest = () => new Promise(r => setTimeout(r, 20));
+const plays = [...document.querySelectorAll('[data-play]')], label = t => plays.forEach(b => b.querySelector('span').textContent = t), GO = 'zoo-farm-vao'; // GO: vào thẳng game sau khi nạp mã hoặc chơi lại
+const fail = t => { document.body.classList.add('home'); $('home').hidden = false; $('home').style.opacity = 1; $('home').scrollTop = 0; $('msg').textContent = t; $('bar').hidden = true; plays.forEach(b => b.hidden = true); }, rest = () => new Promise(r => setTimeout(r, 20));
 if (matchMedia('(prefers-reduced-motion: reduce)').matches) uni.wind.value = 0;
+
+document.querySelectorAll('[data-ver]').forEach(e => e.textContent = 'v' + VERSION); $('ui').inert = true;
+$('kinds').append(...Object.entries(SPECIES).map(([k, S]) => { const li = document.createElement('li'), im = document.createElement('img'); im.dataset.k = k; im.alt = ''; im.hidden = true; const box = document.createElement('i'); box.append(im); li.append(box, S.name); return li; }));
+let ready = null, wanted = false; try { wanted = !!sessionStorage.getItem(GO); sessionStorage.removeItem(GO); } catch { } if (wanted) label('Đang mở cổng…');
+plays.forEach(b => b.onclick = () => { wake(); play('quest'); wanted = true; if (ready) ready(); else { label('Đang mở cổng…'); $('home').scrollTo({ top: 0, behavior: 'smooth' }); } });
 
 async function start() {
   let view; try { view = new View($('view')); } catch (e) { console.error(e); return fail('Trình duyệt này chưa bật WebGL nên không mở được game 3D. Bạn thử Chrome, Edge hoặc Safari bản mới nhé.'); }
@@ -27,8 +34,8 @@ async function start() {
   const pics = {}, group = id => { const g = new THREE.Group(); model(id).parts.forEach(p => g.add(new THREE.Mesh(p.geo, p.mat))); return g; }; const ids = [...Object.keys(ITEMS), ...Object.keys(SPECIES)]; for (let i = 0; i < ids.length; i += 6) { Object.assign(pics, view.thumbs(ids.slice(i, i + 6).map(id => [id, () => SPECIES[id] ? herd.build(id).holder : group(id)]))); await rest(); } step();
 
   const coarse = matchMedia('(pointer: coarse)').matches, opt = { sound: true, q: coarse ? 1 : 2, auto: true, ...read(OPT) }, setQ = q => { view.quality(q); world.density(Q[q].g); };
-  const input = new Input(view, game, herd, people, view.r.domElement); let quit = false; const save = () => quit || write(SAVE, game.save());
-  const ui = new UI({ g: game, view, input, herd, world, pics, opt, setQ, save, saveOpt: () => write(OPT, JSON.stringify(opt)), restart: s => { quit = true; try { s ? localStorage.setItem(SAVE, JSON.stringify(s)) : localStorage.removeItem(SAVE); } catch { } location.reload(); } });
+  const input = new Input(view, game, herd, people, view.r.domElement); let quit = false, inside = false; const save = () => quit || !inside || write(SAVE, game.save());
+  const ui = new UI({ g: game, view, input, herd, world, pics, opt, setQ, save, saveOpt: () => write(OPT, JSON.stringify(opt)), restart: s => { quit = true; try { s ? localStorage.setItem(SAVE, JSON.stringify(s)) : localStorage.removeItem(SAVE); sessionStorage.setItem(GO, 1); } catch { } location.reload(); } });
   const dirty = new Set(); game.listen('map', () => dirty.add('refresh')); game.listen('fill', () => dirty.add('fills')); game.listen('crop', () => dirty.add('crops')); game.listen('dirt', () => dirty.add('dirt')); 
   setQ(Q[opt.q] ? opt.q : 2); addEventListener('resize', () => view.size()); addEventListener('pointerdown', wake, true); addEventListener('keydown', wake, true); addEventListener('pagehide', save); document.addEventListener('visibilitychange', () => document.hidden && save());
 
@@ -41,7 +48,13 @@ async function start() {
   }
   let last = performance.now(), fN = 0, fT = 0, warm = 0; const loop = now => { const raw = Math.min((now - last) / 1000, 1); last = now; tick(Math.min(raw, .1)); view.draw(); if (raw < 1) { fN++; fT += raw; } if (fT > 1.5) { api.fps = fN / fT; if (opt.auto && ++warm > 2 && api.fps < 28 && view.q > 0) { setQ(view.q - 1); warm = 0; } fN = fT = 0; } };
   const api = window.game = { game, view, world, herd, people, input, ui, tick, setQ, fps: 0, stop: () => view.r.setAnimationLoop(null) }; // để thử nghiệm trong console
-  view.camera(0); tick(.016); view.draw(); step(); $('load').style.opacity = 0; setTimeout(() => $('load').hidden = true, 500); view.r.setAnimationLoop(loop);
-  if (!saved) ui.toast(`Chào mừng tới ${game.s.name}! Làm theo nhiệm vụ bên trái để bắt đầu`, 'good');
+  view.camera(0); tick(.016); view.draw(); step();
+  document.querySelectorAll('#kinds img').forEach(i => { i.src = pics[i.dataset.k]; i.hidden = false; }); $('bar').hidden = true; label(saved ? 'Chơi tiếp' : 'Chơi');
+  $('msg').textContent = saved ? `${game.s.name} đang ở ngày ${game.s.day}, cấp ${game.level}` : 'Chơi ngay trên trình duyệt, không cần cài đặt';
+  ready = () => {
+    if (inside) return; inside = true; $('ui').inert = false; document.body.classList.remove('home'); $('home').style.opacity = 0; $('home').inert = true; setTimeout(() => $('home').hidden = true, 500); $('view').focus({ preventScroll: true }); last = performance.now(); view.r.setAnimationLoop(loop);
+    if (!saved) ui.toast(`Chào mừng tới ${game.s.name}! Làm theo nhiệm vụ bên trái để bắt đầu`, 'good');
+  };
+  if (wanted) ready();
 }
 start().catch(e => { console.error(e); fail('Game gặp lỗi khi mở. Bạn tải lại trang giúp mình nhé.'); });

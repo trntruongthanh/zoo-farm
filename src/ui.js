@@ -2,6 +2,7 @@
 import { N, T, SPECIES, ITEMS, CROPS, LEVELS, LAND, PATH_PRICE, FENCE_PRICE, WAGE } from './data.js';
 import { cx, key, fmt } from './game.js';
 import { play, sound } from './audio.js';
+import { VERSION, UPDATED } from './version.js';
 export const $ = id => document.getElementById(id);
 const NS = 'http://www.w3.org/2000/svg';
 export const icon = id => { const s = document.createElementNS(NS, 'svg'), u = document.createElementNS(NS, 'use'); u.setAttribute('href', '#' + id); s.append(u); return s; };
@@ -32,7 +33,7 @@ export class UI {
   applySound() { $('u-sound').setAttribute('href', this.opt.sound ? '#i-sound' : '#i-mute'); sound(this.opt.sound); }
   setSpeed(s) { if (s) this.last = s; this.speed = s; document.querySelectorAll('[data-sp]').forEach(b => b.setAttribute('aria-pressed', +b.dataset.sp === s)); }
   keyDown(e) {
-    if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (document.body.classList.contains('shot')) { this.photo(false); return; } const c = e.code, n = +c.match(/^Digit([1-7])$/)?.[1];
+    if (document.body.classList.contains('home')) return; if (/INPUT|TEXTAREA/.test(e.target.tagName)) return; if (document.body.classList.contains('shot')) { this.photo(false); return; } const c = e.code, n = +c.match(/^Digit([1-7])$/)?.[1];
     if ((e.ctrlKey || e.metaKey) && c === 'KeyZ') { e.preventDefault(); this.g.undo(); return; } if (e.ctrlKey || e.metaKey || e.altKey) return;
     if (c === 'Escape') { if (!$('modal').hidden) this.closeModal(); else if (this.input.held) { this.input.held = null; this.input.show(); } else if (this.input.tool || this.tab) this.openTab(null); else this.select(null); return; } if (!$('modal').hidden) return;
     if (n) this.openTab(this.tab === TABS[n - 1][0] ? null : TABS[n - 1][0]); else if (c === 'KeyR') this.input.rotate(); else if (c === 'KeyH') this.photo(true); else if (c === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); this.setSpeed(this.speed ? 0 : this.last || 1); } else { if (c.startsWith('Arrow') && e.target.closest('#cards,#tabs,#panel')) return; this.input.keys.add(c); }
@@ -109,10 +110,20 @@ export class UI {
     this.modal('', `Sổ tay động vật (${Object.keys(G.s.seen).length}/${Object.keys(SPECIES).length})`, list);
   }
   settings() {
-    play('click'); const seg = el('div', 'seg'); ['Thấp', 'Vừa', 'Cao'].forEach((t, i) => { const b = btn(t, () => { this.opt.q = i; this.opt.auto = false; this.setQ(i); this.saveOpt(); [...seg.children].forEach((c, j) => c.setAttribute('aria-pressed', i === j)); }); b.setAttribute('aria-pressed', this.view.q === i); seg.append(b); });
-    const ta = el('textarea'); ta.setAttribute('aria-label', 'Mã lưu'); ta.placeholder = 'Dán mã lưu vào đây rồi bấm Nạp mã'; const enc = () => btoa(String.fromCharCode(...new TextEncoder().encode(this.g.save())));
-    const load = () => { try { const s = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(ta.value.trim()), c => c.charCodeAt(0)))); if (!s || s.v !== 1 || !Array.isArray(s.pens) || !Array.isArray(s.animals) || !Array.isArray(s.items) || !Array.isArray(s.paths) || !Number.isFinite(s.money)) throw 0; this.restart(s); } catch { this.toast('Mã này không đọc được. Kiểm tra xem đã dán đủ chưa nhé', 'bad'); } };
-    this.modal('small', 'Cài đặt', el('div', 'set', el('div', 'lab', 'Đồ họa', seg), el('div', '', el('b', '', 'Điều khiển'), el('p', '', 'Kéo chuột trái hoặc W A S D để đi, kéo chuột phải hoặc Q E để xoay, cuộn để phóng to. Phím cách tạm dừng, R xoay công trình, H ẩn giao diện. Trên điện thoại: một ngón để đi, hai ngón để xoay và phóng to.')), el('div', '', el('b', '', 'Lưu game'), el('p', '', 'Game tự lưu trên trình duyệt này. Muốn chơi tiếp ở máy khác thì chép mã lưu qua.')), ta, el('div', 'acts', btn('Lấy mã lưu', async () => { ta.value = enc(); ta.select(); try { await navigator.clipboard.writeText(ta.value); this.toast('Đã chép mã lưu', 'good'); } catch { this.toast('Nhấn Ctrl + C để chép mã'); } }), btn('Nạp mã', load), twice('Chơi lại từ đầu', 'Mất hết, bấm lần nữa', () => this.restart(null))), el('p', '', 'Mẫu thú: Quaternius. Ảnh bề mặt: Poly Haven. Giấy phép CC0. Dựng bằng Three.js.')));
+    play('click'); const ctl = (...k) => el('div', 'ctl', ...k), row = (name, note, ...c) => el('div', 'line', el('div', '', el('b', '', name), note && el('small', '', note)), ctl(...c)), group = (title, ...k) => el('section', '', el('h3', '', title), el('div', 'box', ...k));
+    const seg = el('div', 'seg'); ['Thấp', 'Vừa', 'Cao'].forEach((t, i) => { const b = btn(t, () => { this.opt.q = i; this.opt.auto = false; this.setQ(i); this.saveOpt(); [...seg.children].forEach((c, j) => c.setAttribute('aria-pressed', i === j)); }); b.setAttribute('aria-pressed', this.view.q === i); seg.append(b); });
+    const snd = btn('', () => { this.opt.sound = !this.opt.sound; this.applySound(); this.saveOpt(); snd.setAttribute('aria-checked', this.opt.sound); }, 'switch'); snd.setAttribute('role', 'switch'); snd.setAttribute('aria-label', 'Âm thanh'); snd.setAttribute('aria-checked', this.opt.sound);
+    const k = (...a) => a.flatMap(t => t === '/' ? ' hoặc ' : [el('kbd', '', t), ' ']), keys = el('table', 'keys', el('thead', '', el('tr', '', ...['Việc', 'Máy tính', 'Cảm ứng'].map(t => el('th', '', t)))), el('tbody', '', ...[
+      ['Di chuyển', ['Kéo chuột trái', '/', ...'WASD'], 'Kéo một ngón'], ['Xoay góc nhìn', ['Kéo chuột phải', '/', 'Q', 'E'], 'Xoay hai ngón'], ['Phóng to, thu nhỏ', ['Cuộn chuột'], 'Chụm hai ngón'], ['Mở mục xây dựng', ['1', 'đến', '7'], 'Bấm thanh dưới'], ['Xoay công trình', ['R'], 'Nút Xoay'], ['Hoàn tác', ['Ctrl', '+', 'Z'], 'Nút Hoàn tác'], ['Tạm dừng', ['Phím cách'], 'Nút tạm dừng'], ['Ẩn giao diện', ['H'], 'Nút máy ảnh'],
+    ].map(([a, b, c]) => el('tr', '', el('td', '', a), el('td', '', ...b.flatMap(t => /^(Kéo|Cuộn|đến|\+)/.test(t) ? [t, ' '] : k(t))), el('td', '', c)))));
+    const ta = el('textarea'), note = el('p', 'note'), tell = (t, bad) => { note.textContent = t; note.classList.toggle('bad', !!bad); }; note.setAttribute('role', 'status'); ta.setAttribute('aria-label', 'Mã lưu'); ta.placeholder = 'Dán mã lưu vào đây'; const enc = () => btoa(String.fromCharCode(...new TextEncoder().encode(this.g.save())));
+    const load = () => { try { const s = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(ta.value.trim()), c => c.charCodeAt(0)))); if (!s || s.v !== 1 || !Array.isArray(s.pens) || !Array.isArray(s.animals) || !Array.isArray(s.items) || !Array.isArray(s.paths) || !Number.isFinite(s.money)) throw 0; this.restart(s); } catch { tell('Mã này không đọc được. Kiểm tra xem đã dán đủ chưa nhé.', true); } };
+    const go = btn('Nạp mã', load, 'main'), paste = el('div', 'paste', ta, go), show = own => { paste.hidden = false; go.hidden = own; tell(''); }; paste.hidden = true;
+    const copy = async () => { const c = enc(); try { await navigator.clipboard.writeText(c); tell('Đã chép mã lưu. Sang máy kia mở Cài đặt, bấm Nhập mã rồi dán vào.'); } catch { show(true); ta.value = c; ta.focus(); ta.select(); tell('Nhấn Ctrl + C để chép mã này.'); } };
+    this.modal('sheet', 'Cài đặt', el('div', 'groups',
+      group('Hình ảnh và âm thanh', row('Đồ họa', 'Chọn Thấp nếu máy chạy chậm', seg), row('Âm thanh', '', snd)),
+      group('Lưu game', row('Chuyển sang máy khác', 'Game tự lưu trên trình duyệt này', btn('Chép mã lưu', copy), btn('Nhập mã', () => { ta.value = ''; show(false); ta.focus(); })), paste, note, row('Chơi lại từ đầu', 'Xóa nông trại hiện tại', twice('Chơi lại', 'Mất hết, bấm lần nữa', () => this.restart(null)))),
+      group('Điều khiển', keys)), el('p', 'about', `Phiên bản ${VERSION}, cập nhật ${UPDATED}`));
   }
   day(t, born) { const row = (a, b) => el('tr', '', el('td', '', a), el('td', '', b)), sum = t.ticket + t.shop + t.produce - t.spend - t.wage; this.toast(`Hết ngày ${t.day}: ${t.guests} khách, ${sum >= 0 ? 'lời' : 'lỗ'} ${fmt(Math.abs(sum))} xu`, sum >= 0 ? 'good' : ''); born.forEach(a => this.toast(`${SPECIES[a.k].name} con vừa ra đời, tên là ${a.name}`, 'good')); this.save(); }
   toast(t, k = '') { const box = $('toasts'); if ([...box.children].some(c => c.textContent === t)) return; const d = el('div', k, t); box.append(d); while (box.children.length > 3) box.firstChild.remove(); setTimeout(() => d.remove(), 3200 + t.length * 28); }

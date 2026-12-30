@@ -25,6 +25,10 @@ rồi mở http://localhost:5180. Mở thẳng `index.html` sẽ không chạy v
 | Xoay công trình | R | Nút Xoay |
 | Hoàn tác, tạm dừng, ẩn giao diện | Ctrl + Z, phím cách, H | Nút trên màn hình |
 
+## Version
+
+Số version hiện ở góc trái trong game, trang giới thiệu và bảng Cài đặt. Không cần sửa tay: mỗi lần mở `chay-game.bat` (hoặc `npm start`), nếu game có thay đổi thì số cuối tự tăng và ghi vào `src/version.js`. Muốn tăng mà không mở game thì chạy `npm run version`. Nhớ commit cả `src/version.js` và `package.json`.
+
 ## Mã nguồn
 
 | File | Nội dung |
@@ -36,7 +40,9 @@ rồi mở http://localhost:5180. Mở thẳng `index.html` sẽ không chạy v
 | `src/animals.js`, `people.js` | Thú, khách và người làm |
 | `src/render.js` | Ánh sáng, ngày đêm, camera, hậu kỳ |
 | `src/input.js`, `ui.js`, `audio.js` | Điều khiển, giao diện, âm thanh |
-| `src/main.js` | Khởi động và vòng lặp |
+| `src/main.js` | Khởi động, trang giới thiệu và vòng lặp |
+| `index.html`, `style.css`, `assets/intro` | Trang giới thiệu (phần `#home`), giao diện và ảnh |
+| `tools/version.js` | Tự tăng version |
 
 Game tự lưu vào `localStorage`. Mã lưu trong phần Cài đặt dùng để chuyển sang máy khác.
 

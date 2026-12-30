@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>Nông Trại Nắng</title>
-<meta name="claude:search" content="Game quản lý nông trại 3D chơi trên trình duyệt: lát đường đá, rào chuồng, thả gà vịt heo bò cừu ngựa lạc đà, trồng rau, mở quầy bán hàng, đón khách tham quan, làm nhiệm vụ, có ngày đêm và tự lưu. Farm management game, zoo farm, Three.js.">
+<meta name="claude:search" content="Game quản lý nông trại 3D chơi trên trình duyệt: lát đường đá, rào chuồng, thả gà vịt heo bò cừu ngựa lạc đà, trồng rau, mở quầy bán hàng, đón khách tham quan, làm nhiệm vụ, có ngày đêm và tự lưu. Mở đầu bằng trang giới thiệu có nút Chơi. Farm management game, zoo farm, Three.js.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@600;700&family=Be+Vietnam+Pro:wght@400;600&display=swap">
 <link rel="stylesheet" href="./style.css">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 </head>
-<body>
+<body class="home">
 <canvas id="view" tabindex="0" aria-label="Nông trại 3D. Kéo để di chuyển, chuột phải để xoay, cuộn để phóng to."></canvas>
 <svg width="0" height="0" aria-hidden="true" style="position:absolute"><defs>
 <symbol id="i-coin" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" fill="#f6b93b" stroke="#b9770f" stroke-width="1.6"/><circle cx="12" cy="12" r="6.4" fill="none" stroke="#fff0b8" stroke-width="1.6"/></symbol>
@@ -69,10 +69,35 @@
     <div id="tabs" class="card"></div>
   </section>
   <div id="cursor" hidden></div>
+  <div id="ver" data-ver></div>
 </div>
 <div id="photo" hidden>Nhấn phím bất kỳ hoặc chạm để quay lại</div>
 <div id="modal" hidden></div>
-<div id="load"><strong>Nông Trại Nắng</strong><span id="msg">Đang tải nông trại…</span><progress id="bar" max="1" value="0"></progress></div>
+<main id="home">
+  <section class="hero">
+    <picture><source media="(orientation:portrait)" srcset="./assets/intro/hero-doc.jpg"><img src="./assets/intro/hero.jpg" alt="Đàn bò trong chuồng rào gỗ, bên cạnh nhà kho đỏ và những bụi cẩm tú cầu"></picture>
+    <div class="pitch">
+      <h1>Nông Trại Nắng</h1>
+      <p>Rào chuồng, nuôi thú, trồng rau rồi mở cổng đón khách tham quan nông trại của riêng bạn.</p>
+      <button class="main go" data-play><svg><use href="#i-play"/></svg><span>Chơi</span></button>
+      <div class="wait"><progress id="bar" max="1" value="0" aria-label="Tiến độ tải"></progress><span id="msg" role="status">Đang tải nông trại…</span></div>
+    </div>
+  </section>
+  <section class="day">
+    <h2>Một ngày ở nông trại</h2>
+    <div class="shots">
+      <figure><img src="./assets/intro/sang.jpg" alt="Bò sữa và bò vàng trong chuồng cỏ buổi sáng" loading="lazy"><figcaption><h3>Sáng chăm thú</h3><p>Châm máng ăn, máng nước, dọn chuồng rồi thu sữa, trứng và len.</p></figcaption></figure>
+      <figure><img src="./assets/intro/chieu.jpg" alt="Ngựa nâu, ngựa bạch và ngựa vằn trong nắng chiều" loading="lazy"><figcaption><h3>Chiều đón khách</h3><p>Bán vé, mở quầy nước mía, bắp nướng. Thú càng vui, vườn càng đẹp thì khách càng đông.</p></figcaption></figure>
+      <figure><img src="./assets/intro/toi.jpg" alt="Lối đi lát đá sáng đèn vào buổi tối" loading="lazy"><figcaption><h3>Tối xây thêm</h3><p>Dùng tiền lời để lát đường, trồng hoa, mua thêm đất và rước thú mới về.</p></figcaption></figure>
+    </div>
+  </section>
+  <section class="herd">
+    <h2>13 loài đang chờ bạn</h2>
+    <ul id="kinds"></ul>
+    <button class="main go" data-play><svg><use href="#i-play"/></svg><span>Chơi</span></button>
+    <small>Nông Trại Nắng <span data-ver></span></small>
+  </section>
+</main>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
